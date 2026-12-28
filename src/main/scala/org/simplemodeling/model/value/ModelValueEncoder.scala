@@ -1,7 +1,7 @@
 package org.simplemodeling.model.value
 
-import java.net.URL
-import java.time.{Instant, LocalDate, LocalDateTime, OffsetDateTime, ZonedDateTime}
+import java.net.{URI, URL}
+import java.time.{Instant, LocalDate, LocalDateTime, LocalTime, OffsetDateTime, ZonedDateTime}
 import org.goldenport.Consequence
 import org.goldenport.convert.ExternalValueEncoder
 import org.goldenport.record.Record
@@ -87,7 +87,9 @@ object ModelValueEncoder {
     case value: LocalDate => Consequence.success(value.toString)
     case value: ZonedDateTime => Consequence.success(value.toString)
     case value: LocalDateTime => Consequence.success(value.toString)
+    case value: LocalTime => Consequence.success(value.toString)
     case value: OffsetDateTime => Consequence.success(value.toString)
+    case value: URI => Consequence.success(value.toString)
     case value: URL => Consequence.success(value.toExternalForm)
   }
 

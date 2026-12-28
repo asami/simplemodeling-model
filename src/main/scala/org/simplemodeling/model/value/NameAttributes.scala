@@ -1,6 +1,8 @@
 package org.simplemodeling.model.value
 
-import org.goldenport.datatype.{I18nLabel, I18nTitle, Name}
+import scala.language.strictEquality
+import cats.data.NonEmptyVector
+import org.goldenport.datatype.{I18nLabel, I18nTitle, Identifier, Name, Slug}
 import org.goldenport.convert.ValueReader
 import org.goldenport.Consequence
 import org.goldenport.record.Record
@@ -14,7 +16,8 @@ import org.goldenport.schema.XString
  *  version Mar. 29, 2026
  *  version Apr.  2, 2026
  *  version Apr.  3, 2026
- * @version Sep. 28, 2026
+ *  version Sep. 28, 2026
+ * @version Dec. 28, 2026
  * @author  ASAMI, Tomoharu
  */
 type NameAttributes = org.goldenport.value.NameAttributes
@@ -53,8 +56,38 @@ object NameAttributes {
       Builder(nameAttributes = Some(p))
   }
 
-  private[value] def _string_value(p: Record, key: String): Option[String] =
-    p.getAny(key).collect { case s: String => s }
+  def fromRecordC(record: Record): Consequence[NameAttributes] = Consequence.run {
+    for {
+      name <- record.getAsC[Name]("name")
+      label <- record.getAsC[I18nLabel]("label")
+      title <- record.getAsC[I18nTitle]("title")
+      code <- record.getAsC[Identifier]("code")(using _identifier_reader)
+      slug <- record.getAny("slug") match {
+        case None => Consequence.success(None)
+        case Some(value: Slug) => Consequence.success(Some(value))
+        case Some(value: String) => Slug.create(value).map(Some(_))
+        case Some(value) => Consequence.valueInvalid(value, XString)
+      }
+      alias <- record.getAny("alias") match {
+        case None => Consequence.success(None)
+        case Some(value) => record.getVector("alias") match {
+          case Some(values) if values.nonEmpty =>
+            Consequence.zipN(values.map(summon[ValueReader[I18nLabel]].readC))
+              .map(labels => NonEmptyVector.fromVector(labels.toVector))
+          case _ => Consequence.valueInvalid(value, XString)
+        }
+      }
+    } yield Builder(name = name, label = label, title = title).build()
+      .copy(code = code, alias = alias, slug = slug)
+  }
+
+  private[value] val _identifier_reader: ValueReader[Identifier] = new ValueReader[Identifier] {
+    def readC(value: Any): Consequence[Identifier] = value match {
+      case id: Identifier => Consequence.success(id)
+      case text: String => Identifier.parse(text)
+      case _ => Consequence.valueInvalid(value, XString)
+    }
+  }
 
   trait Holder {
     def nameAttributes: NameAttributes
@@ -70,12 +103,7 @@ given ValueReader[NameAttributes] =
   new ValueReader[NameAttributes] {
     def readC(v: Any): Consequence[NameAttributes] = v match {
       case m: org.goldenport.value.NameAttributes => Consequence.success(m)
-      case m: Record =>
-        val b = NameAttributes.Builder(
-          name = NameAttributes._string_value(m, "name").map(Name(_)),
-          title = NameAttributes._string_value(m, "title").map(I18nTitle(_))
-        )
-        Consequence.success(b.build())
+      case m: Record => NameAttributes.fromRecordC(m)
       case m: Name => Consequence.success(NameAttributes.simple(m))
       case m: String => Consequence.success(NameAttributes.simple(m))
       case _ => Consequence.valueInvalid(v, XString)

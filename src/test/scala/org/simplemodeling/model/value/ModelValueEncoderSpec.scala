@@ -1,9 +1,9 @@
 package org.simplemodeling.model.value
 
 import java.math.MathContext
-import java.net.URL
+import java.net.{URI, URL}
 import java.nio.charset.StandardCharsets
-import java.time.{Instant, LocalDate, LocalDateTime, OffsetDateTime, ZonedDateTime}
+import java.time.{Duration, Instant, LocalDate, LocalDateTime, LocalTime, OffsetDateTime, ZonedDateTime}
 import java.util.{Locale, TimeZone}
 import cats.data.NonEmptyVector
 import io.circe.Json
@@ -333,6 +333,28 @@ final class ModelValueEncoderSpec extends AnyWordSpec with Matchers with GivenWh
           Some("2026-01-02T03:04:05+09:00"), Some("https://example.org/path?q=1#part"))
       }
 
+      "projects URI references and local times for external Record fields" in {
+        Given("absolute and relative URI references, local times and optional fields")
+        val absolute = URI.create("https://example.org/a%20b?q=1#part")
+        val relative = URI.create("../a%2Fb?q=2#part")
+        val start = LocalTime.of(22, 30, 15)
+        val end = LocalTime.of(6, 30, 0, 123456789)
+        val fields = Vector("absolute" -> absolute, "relative" -> Some(relative),
+          "start" -> start, "end" -> Some(end), "absent" -> None)
+        When("each field is encoded before entering ordinary Record construction")
+        val encoded = Consequence.zipN(fields.map { case (key, value) =>
+          ModelValueEncoder.encodeC(value).map(key -> _)
+        })
+        val record = encoded.map(values => Record.dataAuto(values*))
+        Then("the projected fields retain their text and optional wrappers until Record construction")
+        encoded.toOption.get.toVector shouldBe Vector(
+          "absolute" -> "https://example.org/a%20b?q=1#part", "relative" -> Some("../a%2Fb?q=2#part"),
+          "start" -> "22:30:15", "end" -> Some("06:30:00.123456789"), "absent" -> None)
+        _pairs(record.toOption.get) shouldBe Vector(
+          "absolute" -> "https://example.org/a%20b?q=1#part", "relative" -> "../a%2Fb?q=2#part",
+          "start" -> "22:30:15", "end" -> "06:30:00.123456789")
+      }
+
       "retains Core-owned aliases and explicit state and powertype presentation" in {
         Given("Core-owned attributes, a reference, standard Java context values and explicit model presentation")
         val supplied = Vector[Any](NameAttributes.simple("sample"), DescriptiveAttributes.empty,
@@ -360,7 +382,8 @@ final class ModelValueEncoderSpec extends AnyWordSpec with Matchers with GivenWh
         Given("unknown payload and key objects with observable forbidden text callbacks")
         val unknown = new UnknownValue
         val key = new UnknownValue
-        val supplied = Vector[Any](unknown, Scalar(unknown), Map[Any, Any](key -> Scalar("value")))
+        val supplied = Vector[Any](unknown, Scalar(unknown), Map[Any, Any](key -> Scalar("value")),
+          Some(Duration.ofMinutes(1)))
         When("the public boundary projects the unsupported values")
         val results = supplied.map(ModelValueEncoder.encodeC)
         Then("each result is a failure and neither arbitrary toString callback was invoked")

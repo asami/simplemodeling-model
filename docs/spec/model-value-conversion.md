@@ -79,6 +79,8 @@ so that construction owns optional-field omission.
 | Image, Audio, Video, Attachment | id, simpleobject |
 | Instant, LocalDate, ZonedDateTime | Explicit ISO `toString` |
 | LocalDateTime, OffsetDateTime | Explicit ISO `toString`, as selected by the existing ZonedDateTime reader contract |
+| LocalTime | Explicit ISO `toString`, preserving seconds and fractional precision when present in the value |
+| URI | Explicit `toString`, preserving relative and absolute references, escaping, query and fragment |
 | URL | Explicit `toExternalForm` |
 
 Security's external camelCase projection is distinct from its snake_case storage

@@ -1,6 +1,7 @@
 package org.simplemodeling.model.datatype
 
 import java.time.Instant
+import java.lang.reflect.InvocationTargetException
 import io.circe.{Codec, Decoder, Encoder}
 import io.circe.parser.decode
 import io.circe.syntax.*
@@ -15,7 +16,8 @@ import org.scalatestplus.scalacheck.ScalaCheckDrivenPropertyChecks
 
 /*
  * @since   May.  1, 2026
- * @version Sep. 16, 2026
+ *  version Sep. 16, 2026
+ * @version Dec. 26, 2026
  * @author  ASAMI, Tomoharu
  */
 final class EntityIdSpec extends AnyWordSpec
@@ -45,6 +47,8 @@ final class EntityIdSpec extends AnyWordSpec
       timestamp <- _timestamp
       entropy <- _label
     } yield EntityId.restore(major, minor, collection, timestamp, entropy).toOption.get
+  private val _legacy_parts_signature =
+    Vector(classOf[String], classOf[String], classOf[EntityCollectionId], classOf[Option[?]], classOf[Option[?]])
 
   private final class FacilityId private (
     major: String,
@@ -333,6 +337,48 @@ final class EntityIdSpec extends AnyWordSpec
       delimiterbridge shouldBe None
       preepochrestore shouldBe None
       submillisecondrestore shouldBe None
+    }
+  }
+
+  "EntityId JVM compatibility for released components" should {
+    "relink explicit construction and collection replacement with all other parts preserved" in {
+      forAll(_entity) { original =>
+        Given("a complete canonical identity and the JVM method descriptors used by old CARs")
+        val companion = EntityId.getClass.getMethod("apply", _legacy_parts_signature*)
+        val entityclass = classOf[EntityId]
+        val copy = entityclass.getMethod("copy", _legacy_parts_signature*)
+        val replacement = original.collection.copy(name = s"${original.collection.name}_copy")
+
+        When("the old constructor and case-class copy accessors are linked through the JVM")
+        val created = companion.invoke(
+          EntityId, original.major, original.minor, original.collection, original.timestamp, original.entropy
+        ).asInstanceOf[EntityId]
+        val defaults = (1 to 5).map(index =>
+          entityclass.getMethod(s"copy$$default$$$index").invoke(created)
+        ).toVector
+        val rebound = copy.invoke(created, defaults.updated(2, replacement)*).asInstanceOf[EntityId]
+
+        Then("the original is materialized and only the requested collection changes")
+        created shouldBe original
+        defaults(2) shouldBe original.collection
+        rebound shouldBe EntityId.restore(
+          original.major, original.minor, replacement, original.timestamp.get, original.entropy.get
+        ).TAKE
+      }
+    }
+
+    "reject incomplete parts supplied from the old construction descriptor" in {
+      Given("the old constructor descriptor with an explicitly absent timestamp")
+      val companion = EntityId.getClass.getMethod("apply", _legacy_parts_signature*)
+      val collection = EntityCollectionId("textus", "notification", "preference")
+
+      When("a caller invokes the existing binary descriptor")
+      val result = intercept[InvocationTargetException] {
+        companion.invoke(EntityId, "textus", "notification", collection, None, Some("saved"))
+      }
+
+      Then("the compatibility entry point enforces the complete identity contract")
+      result.getCause shouldBe a[IllegalArgumentException]
     }
   }
 

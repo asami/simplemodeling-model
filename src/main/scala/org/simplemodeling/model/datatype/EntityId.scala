@@ -6,6 +6,7 @@ import io.circe.{Codec, Decoder, Encoder}
 import org.goldenport.id.UniversalId
 import org.goldenport.convert.ValueReader
 import org.goldenport.record.Record
+import scala.annotation.targetName
 
 private object EntityCollectionIdPayload {
   private val _prefix = "ec1_"
@@ -92,7 +93,8 @@ private object EntityCollectionIdPayload {
  *  version Feb. 27, 2026
  *  version Mar. 31, 2026
  *  version May.  1, 2026
- * @version Sep. 28, 2026
+ *  version Sep. 28, 2026
+ * @version Dec. 26, 2026
  * @author  ASAMI, Tomoharu
  */
 abstract class EntityId protected (
@@ -122,6 +124,32 @@ abstract class EntityId protected (
 
   override def hashCode(): Int =
     value.##
+
+  // JVM entry points used by existing CARs compiled against the former case class.
+  @targetName("copy")
+  private[datatype] def _legacy_copy(
+    major: String,
+    minor: String,
+    collection: EntityCollectionId,
+    timestamp: Option[Instant],
+    entropy: Option[String]
+  ): EntityId =
+    EntityId._from_legacy_parts(major, minor, collection, timestamp, entropy)
+
+  @targetName("copy$default$1")
+  private[datatype] def _legacy_copy_major: String = major
+
+  @targetName("copy$default$2")
+  private[datatype] def _legacy_copy_minor: String = minor
+
+  @targetName("copy$default$3")
+  private[datatype] def _legacy_copy_collection: EntityCollectionId = collection
+
+  @targetName("copy$default$4")
+  private[datatype] def _legacy_copy_timestamp: Option[Instant] = timestamp
+
+  @targetName("copy$default$5")
+  private[datatype] def _legacy_copy_entropy: Option[String] = entropy
 }
 
 object EntityId {
@@ -135,6 +163,29 @@ object EntityId {
     timestamp: Instant,
     entropy: String
   ) extends EntityId(major, minor, collection, Some(timestamp), Some(entropy))
+
+  // The old binary caller supplies complete parts. Ordinary Scala issuance remains typed.
+  @targetName("apply")
+  private[datatype] def _legacy_apply(
+    major: String,
+    minor: String,
+    collection: EntityCollectionId,
+    timestamp: Option[Instant],
+    entropy: Option[String]
+  ): EntityId =
+    _from_legacy_parts(major, minor, collection, timestamp, entropy)
+
+  private def _from_legacy_parts(
+    major: String,
+    minor: String,
+    collection: EntityCollectionId,
+    timestamp: Option[Instant],
+    entropy: Option[String]
+  ): EntityId = {
+    val savedtime = timestamp.getOrElse(throw new IllegalArgumentException("EntityId timestamp must be materialized"))
+    val savedentropy = entropy.getOrElse(throw new IllegalArgumentException("EntityId entropy must be nonempty and delimiter-safe"))
+    new GenericEntityId(major, minor, collection, savedtime, savedentropy)
+  }
 
   given Codec[EntityId] = Codec.from(
     Decoder.decodeString.emap(value => parse(value).toOption.toRight(s"Invalid EntityId value: '$value'")),

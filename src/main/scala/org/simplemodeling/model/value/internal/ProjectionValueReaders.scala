@@ -1,5 +1,6 @@
 package org.simplemodeling.model.value.internal
 
+import scala.language.strictEquality
 import org.goldenport.Consequence
 import org.goldenport.convert.ValueReader
 import org.goldenport.schema.XString
@@ -8,7 +9,8 @@ import org.simplemodeling.model.value.{given, *}
 /*
  * @since   Apr. 21, 2026
  *  version May.  3, 2026
- * @version Sep. 28, 2026
+ *  version Sep. 28, 2026
+ * @version Dec. 28, 2026
  * @author  ASAMI, Tomoharu
  */
 object ProjectionValueReaders {
@@ -37,22 +39,19 @@ object ProjectionValueReaders {
     new ValueReader[org.simplemodeling.model.value.AuditAttributes] {
       def readC(v: Any): Consequence[org.simplemodeling.model.value.AuditAttributes] = v match {
         case m: org.simplemodeling.model.value.AuditAttributes => Consequence.success(m)
+        case r: org.goldenport.record.Record if r.fields.isEmpty => Consequence.success(AuditAttributes())
         case _ => Consequence.valueInvalid(v, XString)
       }
     }
 
   val mediaAttributes: ValueReader[org.simplemodeling.model.value.MediaAttributes] =
-    new ValueReader[org.simplemodeling.model.value.MediaAttributes] {
-      def readC(v: Any): Consequence[org.simplemodeling.model.value.MediaAttributes] = v match {
-        case m: org.simplemodeling.model.value.MediaAttributes => Consequence.success(m)
-        case _ => Consequence.valueInvalid(v, XString)
-      }
-    }
+    summon[ValueReader[org.simplemodeling.model.value.MediaAttributes]]
 
   val contextualAttributes: ValueReader[org.simplemodeling.model.value.ContextualAttributes] =
     new ValueReader[org.simplemodeling.model.value.ContextualAttributes] {
       def readC(v: Any): Consequence[org.simplemodeling.model.value.ContextualAttributes] = v match {
         case m: org.simplemodeling.model.value.ContextualAttributes => Consequence.success(m)
+        case r: org.goldenport.record.Record if r.fields.isEmpty => Consequence.success(ContextualAttributes())
         case _ => Consequence.valueInvalid(v, XString)
       }
     }

@@ -8,7 +8,7 @@ lazy val root = project
   .settings(
     organization := "org.simplemodeling",
     name := "simplemodeling-model",
-    version := "0.2.2",
+    version := "0.2.3",
 
     scalaVersion := scala3Version,
     Compile / scalacOptions ++= Seq("-release:17", "-deprecation"),

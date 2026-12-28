@@ -1,8 +1,9 @@
 package org.simplemodeling.model.value
 
+import scala.language.strictEquality
 import org.goldenport.Consequence
 import org.goldenport.convert.ValueReader
-import org.goldenport.datatype.{I18nBrief, I18nDescription, I18nSummary}
+import org.goldenport.datatype.{I18nBrief, I18nDescription, I18nLabel, I18nSummary}
 import org.goldenport.record.Record
 import org.goldenport.schema.XString
 
@@ -16,7 +17,8 @@ import org.goldenport.schema.XString
  *  version Apr.  2, 2026
  *  version Apr. 17, 2026
  *  version May.  3, 2026
- * @version Sep. 28, 2026
+ *  version Sep. 28, 2026
+ * @version Dec. 28, 2026
  * @author  ASAMI, Tomoharu
  */
 type DescriptiveAttributes = org.goldenport.value.DescriptiveAttributes
@@ -77,12 +79,17 @@ given ValueReader[DescriptiveAttributes] =
     def readC(v: Any): Consequence[DescriptiveAttributes] = v match {
       case m: DescriptiveAttributes => Consequence.success(m)
       case m: Record =>
-        val b = DescriptiveAttributes.Builder(
-          headline = DescriptiveAttributes._string_value(m, "headline").map(I18nBrief(_)),
-          summary = DescriptiveAttributes._string_value(m, "summary").map(I18nSummary(_)),
-          description = DescriptiveAttributes._string_value(m, "description").map(I18nDescription(_))
-        )
-        Consequence.success(b.build())
+        for {
+          headline <- m.getAsC[I18nBrief]("headline")
+          brief <- m.getAsC[I18nBrief]("brief")
+          summary <- m.getAsC[I18nSummary]("summary")
+          description <- m.getAsC[I18nDescription]("description")
+          lead <- m.getAsC[I18nSummary]("lead")
+          abstracttext <- m.getAsC[I18nSummary]("abstract")
+          remarks <- m.getAsC[I18nSummary]("remarks")
+          tooltip <- m.getAsC[I18nLabel]("tooltip")
+        } yield org.goldenport.value.DescriptiveAttributes(
+          headline, brief, summary, description, lead, abstracttext, remarks, tooltip)
       case _ => Consequence.valueInvalid(v, XString)
     }
   }
