@@ -3,11 +3,11 @@ project:
   id: "SimpleModelingModel"
   kind: "library"
   component:
-    version: "0.2.3"
+    version: "1.0.0"
 
 build:
-  scalaVersion: "3.3.8"
-  cozyVersion: "0.3.3"
+  scalaVersion: "3.9.0"
+  cozyVersion: "1.0.0"
 
 packaging:
   kind: "maven"

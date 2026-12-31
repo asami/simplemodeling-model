@@ -1,6 +1,6 @@
 import org.goldenport.cozy.CozyPlugin.autoImport._
 
-val scala3Version = "3.3.8"
+val scala3Version = "3.9.0"
 
 lazy val root = project
   .in(file("."))
@@ -8,7 +8,7 @@ lazy val root = project
   .settings(
     organization := "org.simplemodeling",
     name := "simplemodeling-model",
-    version := "0.2.3",
+    version := "1.0.0",
 
     scalaVersion := scala3Version,
     Compile / scalacOptions ++= Seq("-release:17", "-deprecation"),
@@ -16,7 +16,7 @@ lazy val root = project
 
     cozyGeneratorBackend := "cozy",
     cozyDelegateProjectDir := None,
-    cozyDelegateCoursierVersion := Some("0.3.3"),
+    cozyDelegateCoursierVersion := Some("1.0.0"),
     cozyGenerationTarget := "library",
     Compile / sourceManaged := target.value / "library-model" / "src_managed" / "main",
 
@@ -37,7 +37,7 @@ lazy val root = project
       "io.circe" %% "circe-generic" % "0.14.6",
       "io.circe" %% "circe-parser"  % "0.14.6",
 
-      "org.goldenport" %% "goldenport-core" % "0.4.3",
+      "org.goldenport" %% "goldenport-core" % "1.0.0",
       // Testing
       "org.scalatest" %% "scalatest" % "3.2.18" % Test,
       "org.scalatestplus" %% "scalacheck-1-17" % "3.2.18.0" % Test,
